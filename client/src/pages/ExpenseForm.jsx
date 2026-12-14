@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { prepareReceiptImage, scanReceipt } from '../lib/receipt.js';
+import { isPdf, pdfToImages } from '../lib/pdf.js';
 import { useAuth } from '../lib/auth.jsx';
 import { computeSplit, validatePayers, allocate } from '@shared/split.js';
 import { Avatar, Check, Segmented, Skeleton, UserPicker, useToast } from '../components/ui.jsx';
@@ -396,13 +397,27 @@ export default function ExpenseForm() {
       return;
     }
     setScan((s) => ({ ...s, status: 'reading', error: '', warnings: [] }));
+    const prepared = [];
     try {
-      const prepared = await Promise.all(files.slice(0, room).map(prepareReceiptImage));
+      // PDFs become one image per page; every page counts toward the photo limit.
+      let skipped = 0;
+      for (const file of files) {
+        const left = room - prepared.length;
+        if (isPdf(file)) {
+          if (left <= 0) { skipped += 1; continue; }
+          const { pages, totalPages } = await pdfToImages(file, left);
+          prepared.push(...pages);
+          skipped += totalPages - pages.length;
+        } else if (left > 0) {
+          prepared.push(await prepareReceiptImage(file));
+        } else skipped += 1;
+      }
       const next = [...photos, ...prepared.map((ph) => ({ id: ++itemKey, dataUrl: ph.dataUrl, preview: ph.previewUrl }))];
       setPhotos(next);
       await readPhotos(next);
-      if (files.length > room) toast(`Only the first ${room} photo${room === 1 ? '' : 's'} were added (max ${MAX_PHOTOS}).`);
+      if (skipped) toast(`A bill can have up to ${MAX_PHOTOS} photos or PDF pages — ${skipped} ${skipped === 1 ? 'was' : 'were'} left out.`);
     } catch (err) {
+      prepared.forEach((ph) => URL.revokeObjectURL(ph.previewUrl));
       setScan((s) => ({ ...s, status: 'error', error: err.message || 'Couldn’t open that photo.' }));
     }
   };
@@ -526,7 +541,7 @@ export default function ExpenseForm() {
       {!editId && !draft && (
         <div className={cls('scan-card', scan.status === 'reading' && 'busy')}>
           <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={onPickImages} />
-          <input ref={uploadInput} type="file" accept="image/*" multiple hidden onChange={onPickImages} />
+          <input ref={uploadInput} type="file" accept="image/*,application/pdf,.pdf" multiple hidden onChange={onPickImages} />
           <div className="scan-body">
             {scan.status === 'reading' ? (
               <>
@@ -541,7 +556,7 @@ export default function ExpenseForm() {
             ) : (
               <>
                 <strong className="row-flex gap-8"><ScanLine size={18} /> Scan a bill</strong>
-                <span className="muted">Snap the receipt, or pick screenshots (e.g. a DoorDash order). Long bill? Add several photos.</span>
+                <span className="muted">Snap the receipt, or upload screenshots or a PDF (e.g. a DoorDash order). Long bill? Add several photos or pages.</span>
               </>
             )}
           </div>
@@ -563,7 +578,7 @@ export default function ExpenseForm() {
                 <Camera /> {photos.length ? 'Add page' : 'Camera'}
               </button>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => uploadInput.current?.click()}>
-                <ImagePlus /> {photos.length ? 'Add photos' : 'Upload'}
+                <ImagePlus /> {photos.length ? 'Add more' : 'Upload'}
               </button>
             </div>
           )}

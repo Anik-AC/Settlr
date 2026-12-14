@@ -13,6 +13,7 @@
     "@fontsource-variable/dm-sans": "^5.1.0",
     "@fontsource-variable/jetbrains-mono": "^5.1.0",
     "lucide-react": "^0.460.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.0.0"

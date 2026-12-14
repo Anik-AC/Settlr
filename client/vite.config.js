@@ -43,6 +43,8 @@ export default defineConfig({
   plugins: [react(), contentSecurityPolicy()],
   define: { __APP_VERSION__: JSON.stringify(version) },
   resolve: { alias: { '@shared': shared } },
+  // pdf.js (~500 kB) is its own chunk, loaded only when someone picks a PDF bill.
+  build: { chunkSizeWarningLimit: 600 },
   server: {
     host: true, // expose on LAN so phones can open the dev server
     port: 5173,

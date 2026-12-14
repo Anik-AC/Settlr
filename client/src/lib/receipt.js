@@ -22,7 +22,7 @@ function loadImage(file) {
  * Returns { dataUrl, previewUrl } — revoke previewUrl when done.
  */
 export async function prepareReceiptImage(file) {
-  if (!file || !file.type.startsWith('image/')) throw new Error('Choose a photo of the bill.');
+  if (!file || !file.type.startsWith('image/')) throw new Error('Choose a photo, screenshot or PDF of the bill.');
   const { img, url } = await loadImage(file);
   const scale = Math.min(1, MAX_EDGE / Math.max(img.naturalWidth, img.naturalHeight));
   const w = Math.max(1, Math.round(img.naturalWidth * scale));
