@@ -141,6 +141,13 @@ async function recordFailure(...keys) {
   // Keep the table small.
   await db.run("DELETE FROM auth_failures WHERE created_at < datetime('now', '-1 day')");
 }
+/**
+ * The visitor's real IP. settlr.onixpace.com is behind Cloudflare, so req.ip is a
+ * Cloudflare edge address shared by many people; Cloudflare passes the real one in
+ * CF-Connecting-IP (Vercel's equivalent is x-real-ip). These headers could be faked
+ * by someone calling the Vercel URL directly, but the per-account limit still holds.
+ */
+const clientIp = (req) => String(req.headers['cf-connecting-ip'] || req.headers['x-real-ip'] || req.ip || 'unknown').split(',')[0].trim();
 const TOO_MANY = () => new HttpError(429, 'Too many attempts. Wait 15 minutes and try again.');
 
 export const authRouter = Router();
@@ -150,7 +157,7 @@ authRouter.get('/config', (_req, res) => {
 });
 
 authRouter.post('/register', async (req, res) => {
-  const ipKey = `invite-ip:${req.ip}`;
+  const ipKey = `invite-ip:${clientIp(req)}`;
   if (inviteCode() && (await tooManyFailures(ipKey))) throw TOO_MANY();
   const username = String(req.body.username || '').trim().replace(/^@/, '');
   const displayName = String(req.body.displayName || '').trim().slice(0, 40);
@@ -177,7 +184,7 @@ authRouter.post('/register', async (req, res) => {
 
 authRouter.post('/login', async (req, res) => {
   const name = String(req.body.username || '').trim().replace(/^@/, '').toLowerCase().slice(0, 40);
-  const keys = [`user:${name}`, `ip:${req.ip}`];
+  const keys = [`user:${name}`, `ip:${clientIp(req)}`];
   if (await tooManyFailures(...keys)) throw TOO_MANY();
   const user = await getUserByUsername(name);
   if (!user || !(await bcrypt.compare(String(req.body.password || ''), user.password_hash))) {

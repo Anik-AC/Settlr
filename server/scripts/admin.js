@@ -5,6 +5,7 @@
  *   npm run admin -- list
  *   npm run admin -- add-user <username> ["Display Name"]      temp password, must change on first login
  *   npm run admin -- reset-password <username>                 new temp password, must change on login
+ *   npm run admin -- unlock <username>                         clear a "too many attempts" sign-in lockout
  *   npm run admin -- add-group "<Group name>" <owner> [member ...]
  *   npm run admin -- add-expense "<Group name>" --desc "Pizza" --amount 24.50 --paid-by alex
  *        [--split alex,sam] [--date 2026-11-06] [--category transport]   (tax included, split equally)
@@ -78,6 +79,15 @@ async function resetPassword(usernameIn) {
     await db.run('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ?', await bcrypt.hash(password, 10), user.id);
   }
   console.log(`  ${willWrite ? '✓' : '(dry run)'} @${user.username}  new temporary password: ${willWrite ? password : '(generated on --yes)'}`);
+}
+
+async function unlock(usernameIn) {
+  const user = await getUserByUsername(usernameIn);
+  if (!user) fail(`No user @${String(usernameIn).replace(/^@/, '')}.`);
+  const key = `user:${user.username.toLowerCase()}`;
+  const { n } = await db.get('SELECT COUNT(*) AS n FROM auth_failures WHERE key = ?', key);
+  if (willWrite) await db.run('DELETE FROM auth_failures WHERE key = ?', key);
+  console.log(`  ${willWrite ? '✓' : '(dry run)'} @${user.username}: ${n} failed sign-in attempt(s) ${willWrite ? 'cleared' : 'would be cleared'}. They can sign in now.`);
 }
 
 async function addGroup(nameIn, ownerName, memberNames) {
@@ -171,6 +181,7 @@ const HELP = `Usage:
   npm run admin -- list
   npm run admin -- add-user <username> ["Display Name"]
   npm run admin -- reset-password <username>
+  npm run admin -- unlock <username>
   npm run admin -- add-group "<Group name>" <owner> [member ...]
   npm run admin -- add-expense "<Group>" --desc "Pizza" --amount 24.50 --paid-by alex [--split a,b] [--date YYYY-MM-DD] [--category transport]
 Add --yes to apply changes to a remote (production) database.`;
@@ -189,6 +200,7 @@ if (willWrite) await dbReady();
 if (cmd === 'list') await list();
 else if (cmd === 'add-user') await addUser(rest[0], rest[1]);
 else if (cmd === 'reset-password') await resetPassword(rest[0]);
+else if (cmd === 'unlock') await unlock(rest[0]);
 else if (cmd === 'add-group') await addGroup(rest[0], rest[1], rest.slice(2));
 else if (cmd === 'add-expense') await addExpense(rest[0]);
 else fail(`Unknown command "${cmd}".\n\n${HELP}`);

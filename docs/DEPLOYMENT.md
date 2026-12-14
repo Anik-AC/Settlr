@@ -173,6 +173,7 @@ password** and must choose their own the first time they sign in (the app is loc
 npm run admin -- list                                           # users + groups
 npm run admin -- add-user Taylor "Taylor" --yes                 # prints a temporary password
 npm run admin -- reset-password taylor --yes                    # forgot password → new temporary one
+npm run admin -- unlock taylor --yes                            # "too many attempts" → let them sign in now
 npm run admin -- add-group "Weekend Trip" alex sam taylor --yes
 npm run admin -- add-expense "Weekend Trip" --desc "Pizza" --amount 24.50 --paid-by alex \
   --split alex,sam,taylor --date 2026-01-15 --category dining --yes   # tax included, equal split
